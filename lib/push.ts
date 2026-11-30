@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 
 const REQUIRED_PUSH_ENV_VARS = ['VAPID_SUBJECT', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'] as const;
 
@@ -26,7 +26,7 @@ function ensureWebPushConfigured() {
     throw new Error(`Missing VAPID environment variables: ${missingEnvVars.join(', ')}`);
   }
 
-  webpush.setVapidDetails(
+  setVapidDetails(
     process.env.VAPID_SUBJECT!,
     process.env.VAPID_PUBLIC_KEY!,
     process.env.VAPID_PRIVATE_KEY!,
@@ -39,7 +39,7 @@ export async function sendPush(target: PushTarget, payload: PushPayload): Promis
   ensureWebPushConfigured();
 
   try {
-    await webpush.sendNotification(
+    await sendNotification(
       { endpoint: target.endpoint, keys: target.keys },
       JSON.stringify(payload),
     );

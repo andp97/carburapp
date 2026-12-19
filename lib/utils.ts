@@ -13,6 +13,27 @@ export function formatLiters(liters: number): string {
   return `${liters.toFixed(2).replace('.', ',')} L`;
 }
 
+export function parsePositiveDecimal(value: string): number | null {
+  if (value === '') return null;
+  const parsed = parseFloat(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
+export function litersFromTotalAndPrice(total: number, pricePerUnit: number): number | null {
+  if (!Number.isFinite(total) || !Number.isFinite(pricePerUnit) || total <= 0 || pricePerUnit <= 0) {
+    return null;
+  }
+  return Math.round((total / pricePerUnit) * 100) / 100;
+}
+
+export function priceFromTotalAndLiters(total: number, liters: number): number | null {
+  if (!Number.isFinite(total) || !Number.isFinite(liters) || total <= 0 || liters <= 0) {
+    return null;
+  }
+  return total / liters;
+}
+
 export function formatConsumption(lper100km: number): string {
   return `${lper100km.toFixed(1).replace('.', ',')} L/100km`;
 }

@@ -4,7 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Icon, ICON_PATHS } from './Icon';
 import { IconTile } from './IconTile';
 import { Num } from './Num';
-import { FuelType, Vehicle, FUEL_COLORS, FUEL_LABELS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
+import { FuelTypePicker } from './FuelTypePicker';
+import { defaultFuelTypeForVehicle } from '@/lib/fuel';
+import { FuelType, Vehicle, FUEL_COLORS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
 
 type IconName = keyof typeof ICON_PATHS;
 
@@ -15,8 +17,6 @@ interface SheetAddFuelProps {
   onSuccess?: () => void;
   initialExpenseType?: ExpenseType;
 }
-
-const FUEL_TYPES: FuelType[] = ['benzina', 'diesel', 'gpl', 'metano', 'elettrico'];
 
 const EXPENSE_OPTIONS: { type: ExpenseType; subtitle: string }[] = [
   { type: 'carburante', subtitle: 'Benzina, diesel, GPL...' },
@@ -42,7 +42,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   const [maintDate, setMaintDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState('');
 
-  const [fuelType, setFuelType] = useState<FuelType>('benzina');
+  const [fuelType, setFuelType] = useState<FuelType>(() => defaultFuelTypeForVehicle(vehicle?.fuelType));
   const [liters, setLiters] = useState('');
   const [total, setTotal] = useState('');
   const [odometer, setOdometer] = useState('');
@@ -144,14 +144,16 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     if (open) {
       setStep(initialExpenseType ? 2 : 1);
       setExpenseType(initialExpenseType ?? 'carburante');
+      setFuelType(defaultFuelTypeForVehicle(vehicle?.fuelType));
     }
-  }, [open, initialExpenseType]);
+  }, [open, initialExpenseType, vehicle]);
 
   const handleClose = () => {
     setStep(1);
     setExpenseType('carburante');
     setMaintDate(new Date().toISOString().slice(0, 10));
     setDescription('');
+    setFuelType(defaultFuelTypeForVehicle(vehicle?.fuelType));
     setLiters('');
     setTotal('');
     setOdometer('');
@@ -341,43 +343,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                 {/* Fuel type segmented control */}
                 <div>
                   <Label>Tipo carburante</Label>
-                  <div style={{
-                    display: 'flex',
-                    gap: '6px',
-                    background: 'var(--surface-lo)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '4px',
-                    marginTop: '8px',
-                    overflowX: 'auto',
-                  }}>
-                    {FUEL_TYPES.map(ft => {
-                      const active = ft === fuelType;
-                      const color = FUEL_COLORS[ft];
-                      return (
-                        <button
-                          key={ft}
-                          onClick={() => setFuelType(ft)}
-                          style={{
-                            flex: '1 0 auto',
-                            minWidth: ft === 'elettrico' ? '72px' : '56px',
-                            padding: '8px 6px',
-                            borderRadius: '10px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            background: active ? color : 'transparent',
-                            color: active ? '#fff' : 'var(--text-ter)',
-                            border: 'none',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s cubic-bezier(.2,.8,.25,1)',
-                            textAlign: 'center',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {FUEL_LABELS[ft]}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <FuelTypePicker value={fuelType} onChange={setFuelType} />
                 </div>
 
                 {/* Amount + Liters */}

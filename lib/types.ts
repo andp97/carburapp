@@ -3,11 +3,14 @@ export interface SessionUser {
   email: string;
 }
 
+export type FuelType = 'benzina' | 'diesel' | 'gpl' | 'metano' | 'elettrico';
+
 export interface Vehicle {
   id: string;
   name: string;
   plate: string;
   year: number;
+  fuelType?: FuelType | null;
   createdAt: string;
 }
 
@@ -30,7 +33,7 @@ export interface Expense {
   vehicleId: string;
   date: string;
   expenseType: ExpenseType;
-  fuelType?: 'benzina' | 'diesel' | 'gpl' | 'metano' | 'elettrico' | null;
+  fuelType?: FuelType | null;
   liters?: number | null;
   total: number;
   odometer?: number | null;
@@ -66,9 +69,11 @@ export interface DashboardData {
   upcomingDeadlines: Deadline[];
 }
 
-export type FuelType = 'benzina' | 'diesel' | 'gpl' | 'metano' | 'elettrico';
 export type DeadlineKind = 'assicurazione' | 'bollo' | 'revisione' | 'tagliando' | 'altro';
 export type ThemeMode = 'notte' | 'giorno';
+
+export const FUEL_TYPES: FuelType[] = ['benzina', 'diesel', 'gpl', 'metano', 'elettrico'];
+export const DEFAULT_FUEL_TYPE: FuelType = 'benzina';
 
 export interface ThemeColors {
   bg: string;

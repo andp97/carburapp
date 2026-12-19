@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { FuelTypePicker } from './FuelTypePicker';
+import type { FuelType } from '@/lib/types';
 
 interface VehicleFormFieldsProps {
   name: string;
@@ -9,6 +11,8 @@ interface VehicleFormFieldsProps {
   onPlateChange: (v: string) => void;
   year: string;
   onYearChange: (v: string) => void;
+  fuelType: FuelType;
+  onFuelTypeChange: (v: FuelType) => void;
 }
 
 const labelStyle: React.CSSProperties = {
@@ -42,6 +46,7 @@ export function VehicleFormFields({
   name, onNameChange,
   plate, onPlateChange,
   year, onYearChange,
+  fuelType, onFuelTypeChange,
 }: VehicleFormFieldsProps) {
   const currentYear = new Date().getFullYear();
   return (
@@ -82,6 +87,10 @@ export function VehicleFormFields({
           max={currentYear + 1}
           style={inputStyle}
         />
+      </div>
+      <div style={fieldStyle}>
+        <label style={labelStyle}>Tipo carburante</label>
+        <FuelTypePicker value={fuelType} onChange={onFuelTypeChange} />
       </div>
     </>
   );

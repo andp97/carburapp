@@ -23,6 +23,7 @@ model Vehicle {
   name      String
   plate     String
   year      Int
+  fuelType  String?
   createdAt DateTime   @default(now())
   expenses  Expense[]
   deadlines Deadline[]

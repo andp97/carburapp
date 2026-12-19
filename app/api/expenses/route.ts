@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
+import { isFuelType } from '@/lib/fuel';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,10 +71,9 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const VALID_FUEL_TYPES = ['benzina', 'diesel', 'gpl', 'metano', 'elettrico'];
-      if (!VALID_FUEL_TYPES.includes(String(fuelType))) {
+      if (!isFuelType(fuelType)) {
         return NextResponse.json(
-          { error: `fuelType must be one of: ${VALID_FUEL_TYPES.join(', ')}` },
+          { error: 'fuelType must be one of: benzina, diesel, gpl, metano, elettrico' },
           { status: 400 }
         );
       }
@@ -135,6 +135,15 @@ export async function POST(req: NextRequest) {
         date: parsedDate,
       },
     });
+
+    // Existing vehicles without a saved fuel type pick it up from the first
+    // carburante expense. Later expenses can still use a different fuel type.
+    if (expenseType === 'carburante' && !vehicle.fuelType && isFuelType(fuelType)) {
+      await prisma.vehicle.update({
+        where: { id: vehicle.id },
+        data: { fuelType },
+      });
+    }
 
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {

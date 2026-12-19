@@ -44,9 +44,10 @@ test.describe('Refuel logging', () => {
 
   test('selecting Carburante shows fuel form', async ({ page }) => {
     await openFuelForm(page);
-    await expect(page.getByText('Tipo carburante')).toBeVisible();
-    await expect(page.getByText('Benzina')).toBeVisible();
-    await expect(page.getByText('Diesel')).toBeVisible();
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await expect(sheet.getByText('Tipo carburante')).toBeVisible();
+    await expect(sheet.getByText('Benzina')).toBeVisible();
+    await expect(sheet.getByText('Diesel')).toBeVisible();
   });
 
   test('refuel form validates required fields', async ({ page }) => {

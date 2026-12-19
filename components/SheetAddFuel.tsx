@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Icon, ICON_PATHS } from './Icon';
 import { IconTile } from './IconTile';
+import { Num } from './Num';
 import { FuelType, Vehicle, FUEL_COLORS, FUEL_LABELS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
-import { formatLiters, litersFromTotalAndPrice, parsePositiveDecimal } from '@/lib/utils';
+import { formatLiters, litersFromTotalAndPrice, parsePositiveDecimal, priceFromTotalAndLiters } from '@/lib/utils';
 
 type IconName = keyof typeof ICON_PATHS;
 
@@ -62,6 +63,21 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     ? litersFromTotalAndPrice(totalNum, priceNum)
     : null;
   const priceLabel = fuelType === 'elettrico' ? 'Prezzo al kWh' : 'Prezzo al litro';
+  const litersNum = parsePositiveDecimal(liters);
+  const derivedPrice = totalNum != null && litersNum != null
+    ? priceFromTotalAndLiters(totalNum, litersNum)
+    : null;
+  const quantityLabel = fuelType === 'elettrico' ? 'kWh' : 'Litri';
+
+  const switchToLiters = () => {
+    if (calculatedLiters != null) setLiters(calculatedLiters.toFixed(2));
+    setQuantityMode('liters');
+  };
+
+  const switchToPump = () => {
+    if (derivedPrice != null) setPricePerUnit(derivedPrice.toFixed(3));
+    setQuantityMode('pump');
+  };
 
   const handleSubmit = async () => {
     if (!vehicle) return;
@@ -69,7 +85,10 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
 
     if (expenseType === 'carburante') {
       const odometerNum = parseInt(odometer, 10);
-      if (totalNum == null || priceNum == null || calculatedLiters == null || !Number.isInteger(odometerNum) || odometerNum <= 0) {
+      const savedLiters = quantityMode === 'pump' ? calculatedLiters : litersNum;
+      const missingPump = quantityMode === 'pump' && (priceNum == null || calculatedLiters == null);
+      const missingLiters = quantityMode === 'liters' && litersNum == null;
+      if (totalNum == null || missingPump || missingLiters || savedLiters == null || !Number.isInteger(odometerNum) || odometerNum <= 0) {
         setError('Compila tutti i campi obbligatori');
         return;
       }
@@ -102,7 +121,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
           vehicleId: vehicle.id,
           expenseType,
           fuelType,
-          liters: calculatedLiters,
+          liters: quantityMode === 'pump' ? calculatedLiters : litersNum,
           total: totalNum,
           odometer: parseInt(odometer, 10),
           station: station || undefined,
@@ -390,7 +409,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                   </div>
                 </div>
 
-                {quantityMode === 'pump' && (
+                {quantityMode === 'pump' ? (
                 <>
                 {/* Amount + price per unit (pump mode) */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -437,6 +456,88 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                     </span>
                   </div>
                 )}
+
+                <button
+                  type="button"
+                  onClick={switchToLiters}
+                  style={{
+                    alignSelf: 'flex-start',
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: 'var(--accent)',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Usa i litri
+                </button>
+                </>
+                ) : (
+                <>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <Label>Totale (€)</Label>
+                    <Input
+                      type="number"
+                      placeholder="0,00"
+                      value={total}
+                      onChange={e => setTotal(e.target.value)}
+                      inputMode="decimal"
+                      step="0.01"
+                      aria-label="Totale (€)"
+                    />
+                  </div>
+                  <div>
+                    <Label>{quantityLabel}</Label>
+                    <Input
+                      type="number"
+                      placeholder="0,00"
+                      value={liters}
+                      onChange={e => setLiters(e.target.value)}
+                      inputMode="decimal"
+                      step="0.01"
+                      aria-label={quantityLabel}
+                    />
+                  </div>
+                </div>
+
+                {derivedPrice != null && (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    background: 'var(--surface-hi)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '12px 14px',
+                  }}>
+                    <Icon name="lightning" size={16} color={fuelColor} />
+                    <span style={{ fontSize: '13px', color: 'var(--text-sec)' }}>
+                      Prezzo per {fuelType === 'elettrico' ? 'kWh' : 'litro'}:
+                    </span>
+                    <Num size="14px" weight={700} color={fuelColor}>
+                      €{derivedPrice.toFixed(3).replace('.', ',')}
+                    </Num>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={switchToPump}
+                  style={{
+                    alignSelf: 'flex-start',
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: 'var(--accent)',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Usa il prezzo
+                </button>
                 </>
                 )}
 

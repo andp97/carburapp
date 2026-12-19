@@ -151,4 +151,48 @@ test.describe('Refuel logging', () => {
     await sheet.getByLabel('Prezzo al kWh').fill('0.500');
     await expect(sheet.getByText('40,00 kWh · calcolato')).toBeVisible();
   });
+
+  test('Usa i litri switches to litres mode and carries calculated litres', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Prezzo al litro').fill('1.789');
+    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await expect(sheet.getByLabel('Litri')).toHaveValue('27.95');
+    await expect(sheet.getByLabel('Totale (€)')).toHaveValue('50');
+    await expect(sheet.getByText('Prezzo per litro:')).toBeVisible();
+  });
+
+  test('Usa il prezzo returns to pump mode and carries derived price', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Litri').fill('27.95');
+    await sheet.getByRole('button', { name: 'Usa il prezzo' }).click();
+    await expect(sheet.getByLabel('Prezzo al litro')).toBeVisible();
+    await expect(sheet.getByText('27,95 L · calcolato')).toBeVisible();
+  });
+
+  test('reopening the fuel form returns to pump mode', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await expect(sheet.getByLabel('Litri')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Chiudi' }).click();
+    await openFuelForm(page);
+    await expect(page.getByTestId('sheet-add-fuel').getByLabel('Prezzo al litro')).toBeVisible();
+    await expect(page.getByTestId('sheet-add-fuel').getByLabel('Litri')).toHaveCount(0);
+  });
+
+  test('litres mode still saves a fill', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByLabel('Totale (€)').fill('40');
+    await sheet.getByLabel('Litri').fill('20');
+    await sheet.getByLabel('Contachilometri (km)').fill(await nextOdometer(page));
+    await sheet.getByText('Salva rifornimento').click();
+    await expect(sheet).toHaveAttribute('data-open', 'false', { timeout: 5000 });
+  });
 });

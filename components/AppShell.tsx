@@ -95,6 +95,11 @@ export function AppShell() {
     setSelectedVehicle(vehicle);
   };
 
+  const handleVehicleUpdated = (vehicle: Vehicle) => {
+    setVehicles(prev => prev.map(v => v.id === vehicle.id ? vehicle : v));
+    setSelectedVehicle(prev => prev?.id === vehicle.id ? vehicle : prev);
+  };
+
   const handleVehicleDeleted = (id: string) => {
     setVehicles(prev => {
       const next = prev.filter(v => v.id !== id);
@@ -275,6 +280,7 @@ export function AppShell() {
         selectedVehicle={selectedVehicle}
         onSelectVehicle={(v) => { setSelectedVehicle(v); setSettingsOpen(false); }}
         onVehicleAdded={handleVehicleAdded}
+        onVehicleUpdated={handleVehicleUpdated}
         onVehicleDeleted={handleVehicleDeleted}
       />
       {notifDrawerOpen && (

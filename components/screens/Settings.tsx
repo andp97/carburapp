@@ -13,6 +13,7 @@ interface SettingsProps {
   selectedVehicle: Vehicle | null;
   onSelectVehicle: (v: Vehicle) => void;
   onVehicleAdded: (v: Vehicle) => void;
+  onVehicleUpdated: (v: Vehicle) => void;
   onVehicleDeleted: (id: string) => void;
 }
 
@@ -293,6 +294,68 @@ function AddVehicleSheet({
   );
 }
 
+// ─── Sub-sheet: Edit vehicle ─────────────────────────────────────────────────
+
+function EditVehicleSheet({
+  vehicle,
+  onClose,
+  onSuccess,
+}: {
+  vehicle: Vehicle;
+  onClose: () => void;
+  onSuccess: (v: Vehicle) => void;
+}) {
+  const [name, setName] = useState(vehicle.name);
+  const [plate, setPlate] = useState(vehicle.plate);
+  const [year, setYear] = useState(String(vehicle.year));
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const yearNum = parseInt(year);
+    if (!name.trim() || !plate.trim() || !year) {
+      setError('Compila tutti i campi');
+      return;
+    }
+    const currentYear = new Date().getFullYear();
+    if (yearNum < 1900 || yearNum > currentYear + 1) {
+      setError(`Anno non valido (1900–${currentYear + 1})`);
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/vehicles/${vehicle.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), plate: plate.trim().toUpperCase(), year: yearNum }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? 'Errore'); return; }
+      onSuccess(data);
+    } catch {
+      setError('Errore di rete. Riprova.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SubSheetShell title="Modifica veicolo" onClose={onClose}>
+      <form onSubmit={handleSubmit}>
+        <VehicleFormFields
+          name={name} onNameChange={setName}
+          plate={plate} onPlateChange={setPlate}
+          year={year} onYearChange={setYear}
+        />
+        {error && <InlineError message={error} />}
+        <SubmitButton loading={loading}>Salva modifiche</SubmitButton>
+      </form>
+    </SubSheetShell>
+  );
+}
+
 // ─── Sub-sheet: Edit email ───────────────────────────────────────────────────
 
 function EditEmailSheet({
@@ -453,10 +516,12 @@ export function Settings({
   selectedVehicle,
   onSelectVehicle,
   onVehicleAdded,
+  onVehicleUpdated,
   onVehicleDeleted,
 }: SettingsProps) {
   const { isSupported, permission, subscribed, requestPermission, unsubscribe } = useNotifications();
   const [subSheet, setSubSheet] = useState<SubSheet>(null);
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [userEmail, setUserEmail] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -473,6 +538,7 @@ export function Settings({
   useEffect(() => {
     if (!open) {
       setSubSheet(null);
+      setEditingVehicle(null);
       setDeletingId(null);
       setDeleteError(null);
       setPasswordChanged(false);
@@ -568,6 +634,13 @@ export function Settings({
             onSuccess={v => { onVehicleAdded(v); setSubSheet(null); }}
           />
         )}
+        {editingVehicle && (
+          <EditVehicleSheet
+            vehicle={editingVehicle}
+            onClose={() => setEditingVehicle(null)}
+            onSuccess={v => { onVehicleUpdated(v); setEditingVehicle(null); }}
+          />
+        )}
         {subSheet === 'editEmail' && (
           <EditEmailSheet
             currentEmail={userEmail}
@@ -586,7 +659,7 @@ export function Settings({
         )}
 
         {/* Main settings view */}
-        {!subSheet && (
+        {!subSheet && !editingVehicle && (
           <>
             {/* Handle */}
             <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '12px', paddingBottom: '4px' }}>
@@ -681,9 +754,26 @@ export function Settings({
                         <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text)' }}>{v.name}</div>
                         <div style={{ fontSize: '12px', color: 'var(--text-ter)' }}>{v.plate} · {v.year}</div>
                       </div>
-                      {isActive ? (
+                      {isActive && (
                         <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent)' }}>Attivo</span>
-                      ) : (
+                      )}
+                      <button
+                        onClick={e => { e.stopPropagation(); setEditingVehicle(v); }}
+                        style={{
+                          background: 'var(--surface-hi)',
+                          border: 'none',
+                          borderRadius: '8px',
+                          color: 'var(--accent)',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          padding: '5px 10px',
+                          cursor: 'pointer',
+                          fontFamily: 'var(--font-ui)',
+                        }}
+                      >
+                        Modifica
+                      </button>
+                      {!isActive && (
                         <button
                           onClick={e => { e.stopPropagation(); setDeletingId(v.id); setDeleteError(null); }}
                           style={{

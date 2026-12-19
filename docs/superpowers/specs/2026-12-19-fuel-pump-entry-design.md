@@ -1,7 +1,7 @@
 # Design: Fuel entry at the pump
 
 **Date:** 2026-12-19  
-**Status:** Awaiting approval  
+**Status:** Approved  
 **Size:** Small change
 
 ## Intent and why

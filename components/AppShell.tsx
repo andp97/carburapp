@@ -88,17 +88,11 @@ export function AppShell() {
     setSheetOpen(false);
     setSheetInitialType(undefined);
     setRefreshKey(k => k + 1);
-    void fetchVehicles();
   };
 
   const handleVehicleAdded = (vehicle: Vehicle) => {
     setVehicles(prev => [...prev, vehicle]);
     setSelectedVehicle(vehicle);
-  };
-
-  const handleVehicleUpdated = (vehicle: Vehicle) => {
-    setVehicles(prev => prev.map(v => v.id === vehicle.id ? vehicle : v));
-    setSelectedVehicle(prev => prev?.id === vehicle.id ? vehicle : prev);
   };
 
   const handleVehicleDeleted = (id: string) => {
@@ -281,7 +275,6 @@ export function AppShell() {
         selectedVehicle={selectedVehicle}
         onSelectVehicle={(v) => { setSelectedVehicle(v); setSettingsOpen(false); }}
         onVehicleAdded={handleVehicleAdded}
-        onVehicleUpdated={handleVehicleUpdated}
         onVehicleDeleted={handleVehicleDeleted}
       />
       {notifDrawerOpen && (

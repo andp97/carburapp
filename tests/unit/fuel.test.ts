@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  defaultFuelTypeForVehicle,
+  defaultFuelTypeFromExpenses,
   inferFuelTypeFromExpenses,
   isFuelType,
-  resolveVehicleFuelType,
 } from '../../lib/fuel';
 import {
   FUEL_BORDERS,
@@ -76,38 +75,19 @@ describe('inferFuelTypeFromExpenses', () => {
   });
 });
 
-describe('resolveVehicleFuelType', () => {
-  it('prefers an explicitly saved vehicle fuel type', () => {
-    const result = resolveVehicleFuelType('elettrico', [
-      { expenseType: 'carburante', fuelType: 'diesel', date: '2024-03-02' },
-    ]);
-    expect(result).toBe('elettrico');
-  });
-
-  it('falls back to the latest carburante expense when the vehicle has no saved type', () => {
-    const result = resolveVehicleFuelType(null, [
+describe('defaultFuelTypeFromExpenses', () => {
+  it('preselects the fuel type of the most recent carburante expense', () => {
+    expect(defaultFuelTypeFromExpenses([
       { expenseType: 'carburante', fuelType: 'benzina', date: '2024-01-10' },
       { expenseType: 'carburante', fuelType: 'diesel', date: '2024-03-02' },
-    ]);
-    expect(result).toBe('diesel');
+    ])).toBe('diesel');
   });
 
-  it('returns null when the vehicle has no saved type and no fuel expenses', () => {
-    expect(resolveVehicleFuelType(null, [])).toBeNull();
-    expect(resolveVehicleFuelType(undefined, [
-      { expenseType: 'manutenzione', date: '2024-04-01' },
-    ])).toBeNull();
-  });
-});
-
-describe('defaultFuelTypeForVehicle', () => {
-  it('uses the vehicle fuel type when present', () => {
-    expect(defaultFuelTypeForVehicle('gpl')).toBe('gpl');
-  });
-
-  it('defaults to benzina when the vehicle has no fuel type', () => {
-    expect(defaultFuelTypeForVehicle(null)).toBe('benzina');
-    expect(defaultFuelTypeForVehicle(undefined)).toBe('benzina');
+  it('defaults to benzina when the vehicle has no carburante expenses', () => {
+    expect(defaultFuelTypeFromExpenses([])).toBe('benzina');
+    expect(defaultFuelTypeFromExpenses([
+      { expenseType: 'manutenzione', fuelType: null, date: '2024-04-01' },
+    ])).toBe('benzina');
   });
 });
 

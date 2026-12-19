@@ -5,8 +5,8 @@ import { Icon, ICON_PATHS } from './Icon';
 import { IconTile } from './IconTile';
 import { Num } from './Num';
 import { FuelTypePicker } from './FuelTypePicker';
-import { defaultFuelTypeForVehicle } from '@/lib/fuel';
-import { FuelType, Vehicle, FUEL_INK, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
+import { defaultFuelTypeFromExpenses, type FuelExpenseLike } from '@/lib/fuel';
+import { DEFAULT_FUEL_TYPE, FuelType, Vehicle, FUEL_INK, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
 import { formatLiters, litersFromTotalAndPrice, parsePositiveDecimal, priceFromTotalAndLiters } from '@/lib/utils';
 
 type IconName = keyof typeof ICON_PATHS;
@@ -43,7 +43,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   const [maintDate, setMaintDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState('');
 
-  const [fuelType, setFuelType] = useState<FuelType>(() => defaultFuelTypeForVehicle(vehicle?.fuelType));
+  const [fuelType, setFuelType] = useState<FuelType>(DEFAULT_FUEL_TYPE);
+  const fuelTypeTouched = useRef(false);
   const [liters, setLiters] = useState('');
   const [pricePerUnit, setPricePerUnit] = useState('');
   const [quantityMode, setQuantityMode] = useState<'pump' | 'liters'>('pump');
@@ -171,7 +172,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     if (open) {
       setStep(initialExpenseType ? 2 : 1);
       setExpenseType(initialExpenseType ?? 'carburante');
-      setFuelType(defaultFuelTypeForVehicle(vehicle?.fuelType));
+      fuelTypeTouched.current = false;
+      setFuelType(DEFAULT_FUEL_TYPE);
       setQuantityMode('pump');
       setPricePerUnit('');
     }
@@ -182,7 +184,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     setExpenseType('carburante');
     setMaintDate(new Date().toISOString().slice(0, 10));
     setDescription('');
-    setFuelType(defaultFuelTypeForVehicle(vehicle?.fuelType));
+    fuelTypeTouched.current = false;
+    setFuelType(DEFAULT_FUEL_TYPE);
     setLiters('');
     setPricePerUnit('');
     setQuantityMode('pump');
@@ -206,17 +209,23 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     return () => { document.body.style.overflow = ''; };
   }, [open]);
 
-  // Fetch last odometer reading when sheet opens
+  // Fetch last odometer and last refuel fuel type when the sheet opens
   useEffect(() => {
     if (!open || !vehicle) return;
+    let cancelled = false;
     fetch(`/api/expenses?vehicleId=${vehicle.id}`)
       .then(res => res.ok ? res.json() : Promise.reject())
-      .then((data: { odometer: number }[]) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setLastOdometer(data[0].odometer);
+      .then((data: Array<FuelExpenseLike & { odometer?: number | null }>) => {
+        if (cancelled || !Array.isArray(data)) return;
+        if (data.length > 0) {
+          setLastOdometer(data[0].odometer ?? null);
+        }
+        if (!fuelTypeTouched.current) {
+          setFuelType(defaultFuelTypeFromExpenses(data));
         }
       })
       .catch(() => { /* silent failure — hint simply won't show */ });
+    return () => { cancelled = true; };
   }, [open, vehicle]);
 
   const fuelColor = FUEL_INK[fuelType];
@@ -377,7 +386,13 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                 {/* Fuel type segmented control */}
                 <div>
                   <Label>Tipo carburante</Label>
-                  <FuelTypePicker value={fuelType} onChange={setFuelType} />
+                  <FuelTypePicker
+                    value={fuelType}
+                    onChange={(next) => {
+                      fuelTypeTouched.current = true;
+                      setFuelType(next);
+                    }}
+                  />
                 </div>
 
                 <div>

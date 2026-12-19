@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { VehicleFormFields } from '../VehicleFormFields';
-import { DEFAULT_FUEL_TYPE, Vehicle, type FuelType } from '@/lib/types';
+import { Vehicle } from '@/lib/types';
 
 interface OnboardingProps {
   onComplete: (vehicle: Vehicle) => void;
@@ -12,7 +12,6 @@ export function Onboarding({ onComplete }: OnboardingProps) {
   const [name, setName]   = useState('');
   const [plate, setPlate] = useState('');
   const [year, setYear]   = useState('');
-  const [fuelType, setFuelType] = useState<FuelType>(DEFAULT_FUEL_TYPE);
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState<string | null>(null);
 
@@ -27,7 +26,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       const res = await fetch('/api/vehicles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, plate: plate.toUpperCase(), year: parseInt(year), fuelType }),
+        body: JSON.stringify({ name, plate: plate.toUpperCase(), year: parseInt(year) }),
       });
       if (!res.ok) throw new Error('Errore nel salvataggio');
       const vehicle: Vehicle = await res.json();
@@ -59,7 +58,6 @@ export function Onboarding({ onComplete }: OnboardingProps) {
           name={name}   onNameChange={setName}
           plate={plate} onPlateChange={setPlate}
           year={year}   onYearChange={setYear}
-          fuelType={fuelType} onFuelTypeChange={setFuelType}
         />
         {error && (
           <div style={{

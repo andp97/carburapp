@@ -10,7 +10,6 @@ export interface Vehicle {
   name: string;
   plate: string;
   year: number;
-  fuelType?: FuelType | null;
   createdAt: string;
 }
 

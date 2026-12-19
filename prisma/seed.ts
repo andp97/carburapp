@@ -11,7 +11,6 @@ async function main() {
       name: 'Fiat Panda',
       plate: 'AB123CD',
       year: 2019,
-      fuelType: 'benzina',
     },
   });
 

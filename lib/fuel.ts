@@ -31,20 +31,7 @@ export function inferFuelTypeFromExpenses(expenses: FuelExpenseLike[]): FuelType
   return isFuelType(latest) ? latest : null;
 }
 
-/**
- * Prefer an explicitly saved vehicle fuel type.
- * Otherwise infer from the latest carburante expense.
- * Vehicles with neither stay unset (null).
- */
-export function resolveVehicleFuelType(
-  storedFuelType: string | null | undefined,
-  expenses: FuelExpenseLike[] = [],
-): FuelType | null {
-  if (isFuelType(storedFuelType)) return storedFuelType;
-  return inferFuelTypeFromExpenses(expenses);
-}
-
-/** Fuel type to pre-select when logging a carburante expense. */
-export function defaultFuelTypeForVehicle(storedFuelType: string | null | undefined): FuelType {
-  return isFuelType(storedFuelType) ? storedFuelType : DEFAULT_FUEL_TYPE;
+/** Fuel type to pre-select when adding a carburante expense. */
+export function defaultFuelTypeFromExpenses(expenses: FuelExpenseLike[] = []): FuelType {
+  return inferFuelTypeFromExpenses(expenses) ?? DEFAULT_FUEL_TYPE;
 }

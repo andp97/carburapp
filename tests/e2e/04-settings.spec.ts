@@ -44,7 +44,6 @@ test.describe('Settings sheet', () => {
 
     await expect(page.getByText('Nuovo veicolo')).toBeVisible({ timeout: 5000 });
     await expect(page.getByPlaceholder('es. Panda 1.2, Golf TDI…')).toBeVisible();
-    await expect(page.getByText('Tipo carburante')).toBeVisible();
   });
 
   test('add vehicle form validates empty fields', async ({ page }) => {
@@ -78,7 +77,7 @@ test.describe('Settings sheet', () => {
     await page.getByRole('button', { name: 'Impostazioni' }).click();
     await expect(page.getByTestId('settings-sheet')).toHaveAttribute('data-open', 'true', { timeout: 5000 });
 
-    await page.getByText('Email', { exact: true }).locator('xpath=ancestor::div[1]/following-sibling::span[1]').click();
+    await page.getByText('Modifica').click();
 
     await expect(page.getByText('Modifica email')).toBeVisible({ timeout: 5000 });
     await expect(page.getByPlaceholder('nuova@email.it')).toBeVisible();

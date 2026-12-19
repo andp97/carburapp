@@ -136,15 +136,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Existing vehicles without a saved fuel type pick it up from the first
-    // carburante expense. Later expenses can still use a different fuel type.
-    if (expenseType === 'carburante' && !vehicle.fuelType && isFuelType(fuelType)) {
-      await prisma.vehicle.update({
-        where: { id: vehicle.id },
-        data: { fuelType },
-      });
-    }
-
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {
     console.error('POST /api/expenses error:', error);

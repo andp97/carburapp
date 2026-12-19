@@ -75,7 +75,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   };
 
   const switchToPump = () => {
-    if (derivedPrice != null) setPricePerUnit(derivedPrice.toFixed(3));
+    setPricePerUnit(derivedPrice != null ? derivedPrice.toFixed(3) : '');
     setQuantityMode('pump');
   };
 
@@ -274,7 +274,10 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
         }}>
           {step === 2 ? (
             <button
-              onClick={() => setStep(1)}
+              onClick={() => {
+                setStep(1);
+                setQuantityMode('pump');
+              }}
               aria-label="Indietro"
               style={{
                 width: 36, height: 36,

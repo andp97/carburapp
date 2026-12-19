@@ -195,4 +195,30 @@ test.describe('Refuel logging', () => {
     await sheet.getByText('Salva rifornimento').click();
     await expect(sheet).toHaveAttribute('data-open', 'false', { timeout: 5000 });
   });
+
+  test('Usa il prezzo clears a stale price when litres are empty', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByLabel('Totale (€)').fill('40');
+    await sheet.getByLabel('Litri').fill('20');
+    await sheet.getByRole('button', { name: 'Usa il prezzo' }).click();
+    await expect(sheet.getByLabel('Prezzo al litro')).toHaveValue('2.000');
+    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByLabel('Litri').fill('');
+    await sheet.getByRole('button', { name: 'Usa il prezzo' }).click();
+    await expect(sheet.getByLabel('Prezzo al litro')).toHaveValue('');
+    await expect(sheet.getByText('20,00 L · calcolato')).toHaveCount(0);
+  });
+
+  test('Indietro then Carburante returns to pump mode', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await expect(sheet.getByLabel('Litri')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Indietro' }).click();
+    await sheet.getByRole('button', { name: /Carburante/ }).click();
+    await expect(sheet.getByLabel('Prezzo al litro')).toBeVisible();
+    await expect(sheet.getByLabel('Litri')).toHaveCount(0);
+  });
 });

@@ -5,6 +5,7 @@ import { Icon, ICON_PATHS } from './Icon';
 import { IconTile } from './IconTile';
 import { Num } from './Num';
 import { FuelType, Vehicle, FUEL_COLORS, FUEL_LABELS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
+import { formatLiters, litersFromTotalAndPrice, parsePositiveDecimal, priceFromTotalAndLiters } from '@/lib/utils';
 
 type IconName = keyof typeof ICON_PATHS;
 
@@ -44,6 +45,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
 
   const [fuelType, setFuelType] = useState<FuelType>('benzina');
   const [liters, setLiters] = useState('');
+  const [pricePerUnit, setPricePerUnit] = useState('');
+  const [quantityMode, setQuantityMode] = useState<'pump' | 'liters'>('pump');
   const [total, setTotal] = useState('');
   const [odometer, setOdometer] = useState('');
   const [station, setStation] = useState('');
@@ -54,20 +57,44 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   const [lastOdometer, setLastOdometer] = useState<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
-  const pricePerLiter = liters && total && parseFloat(liters) > 0
-    ? (parseFloat(total) / parseFloat(liters)).toFixed(3)
+  const totalNum = parsePositiveDecimal(total);
+  const priceNum = parsePositiveDecimal(pricePerUnit);
+  const calculatedLiters = totalNum != null && priceNum != null
+    ? litersFromTotalAndPrice(totalNum, priceNum)
     : null;
+  const priceLabel = fuelType === 'elettrico' ? 'Prezzo al kWh' : 'Prezzo al litro';
+  const litersNum = parsePositiveDecimal(liters);
+  const derivedPrice = totalNum != null && litersNum != null
+    ? priceFromTotalAndLiters(totalNum, litersNum)
+    : null;
+  const quantityLabel = fuelType === 'elettrico' ? 'kWh' : 'Litri';
+  const priceUnitLabel = fuelType === 'elettrico' ? '€/kWh' : '€/l';
+  const quantityUnitLabel = fuelType === 'elettrico' ? 'kWh' : 'l';
+
+  const switchToLiters = () => {
+    if (calculatedLiters != null) setLiters(calculatedLiters.toFixed(2));
+    setQuantityMode('liters');
+  };
+
+  const switchToPump = () => {
+    setPricePerUnit(derivedPrice != null ? derivedPrice.toFixed(3) : '');
+    setQuantityMode('pump');
+  };
 
   const handleSubmit = async () => {
     if (!vehicle) return;
     setError(null);
 
     if (expenseType === 'carburante') {
-      if (!liters || !total || !odometer) {
+      const odometerNum = parseInt(odometer, 10);
+      const savedLiters = quantityMode === 'pump' ? calculatedLiters : litersNum;
+      const missingPump = quantityMode === 'pump' && (priceNum == null || calculatedLiters == null);
+      const missingLiters = quantityMode === 'liters' && litersNum == null;
+      if (totalNum == null || missingPump || missingLiters || savedLiters == null || !Number.isInteger(odometerNum) || odometerNum <= 0) {
         setError('Compila tutti i campi obbligatori');
         return;
       }
-      if (lastOdometer !== null && parseInt(odometer) < lastOdometer) {
+      if (lastOdometer !== null && odometerNum < lastOdometer) {
         setError(`Il chilometraggio non può essere inferiore all'ultimo inserito (${lastOdometer.toLocaleString('it-IT')} km)`);
         return;
       }
@@ -96,9 +123,9 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
           vehicleId: vehicle.id,
           expenseType,
           fuelType,
-          liters: parseFloat(liters),
-          total: parseFloat(total),
-          odometer: parseInt(odometer),
+          liters: quantityMode === 'pump' ? calculatedLiters : litersNum,
+          total: totalNum,
+          odometer: parseInt(odometer, 10),
           station: station || undefined,
           notes: notes || undefined,
           isFull,
@@ -144,6 +171,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     if (open) {
       setStep(initialExpenseType ? 2 : 1);
       setExpenseType(initialExpenseType ?? 'carburante');
+      setQuantityMode('pump');
+      setPricePerUnit('');
     }
   }, [open, initialExpenseType]);
 
@@ -153,6 +182,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     setMaintDate(new Date().toISOString().slice(0, 10));
     setDescription('');
     setLiters('');
+    setPricePerUnit('');
+    setQuantityMode('pump');
     setTotal('');
     setOdometer('');
     setStation('');
@@ -245,7 +276,10 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
         }}>
           {step === 2 ? (
             <button
-              onClick={() => setStep(1)}
+              onClick={() => {
+                setStep(1);
+                setQuantityMode('pump');
+              }}
               aria-label="Indietro"
               style={{
                 width: 36, height: 36,
@@ -380,10 +414,25 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                   </div>
                 </div>
 
-                {/* Amount + Liters */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <Label>Totale (€)</Label>
+                <div>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginBottom: '8px',
+                    minHeight: '32px',
+                  }}>
+                    <Label style={{ marginBottom: 0, flex: 1 }}>Totale (€)</Label>
+                    <Label style={{ marginBottom: 0, whiteSpace: 'nowrap' }}>{quantityMode === 'pump' ? priceLabel : quantityLabel}</Label>
+                    <QuantityModeToggle
+                      mode={quantityMode}
+                      priceLabel={priceUnitLabel}
+                      quantityLabel={quantityUnitLabel}
+                      onPump={switchToPump}
+                      onLiters={switchToLiters}
+                    />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <Input
                       type="number"
                       placeholder="0,00"
@@ -391,40 +440,64 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                       onChange={e => setTotal(e.target.value)}
                       inputMode="decimal"
                       step="0.01"
+                      aria-label="Totale (€)"
                     />
-                  </div>
-                  <div>
-                    <Label>{fuelType === 'elettrico' ? 'kWh' : 'Litri'}</Label>
-                    <Input
-                      type="number"
-                      placeholder="0,00"
-                      value={liters}
-                      onChange={e => setLiters(e.target.value)}
-                      inputMode="decimal"
-                      step="0.01"
-                    />
+                    {quantityMode === 'pump' ? (
+                      <Input
+                        type="number"
+                        placeholder="0,000"
+                        value={pricePerUnit}
+                        onChange={e => setPricePerUnit(e.target.value)}
+                        inputMode="decimal"
+                        step="0.001"
+                        aria-label={priceLabel}
+                      />
+                    ) : (
+                      <Input
+                        type="number"
+                        placeholder="0,00"
+                        value={liters}
+                        onChange={e => setLiters(e.target.value)}
+                        inputMode="decimal"
+                        step="0.01"
+                        aria-label={quantityLabel}
+                      />
+                    )}
                   </div>
                 </div>
 
-                {/* Price per liter derived */}
-                {pricePerLiter && (
-                  <div style={{
+                <div
+                  data-testid="fuel-result"
+                  style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
                     background: 'var(--surface-hi)',
                     borderRadius: 'var(--radius-md)',
                     padding: '12px 14px',
-                  }}>
-                    <Icon name="lightning" size={16} color={fuelColor} />
-                    <span style={{ fontSize: '13px', color: 'var(--text-sec)' }}>
-                      Prezzo per {fuelType === 'elettrico' ? 'kWh' : 'litro'}:
+                    minHeight: '42px',
+                  }}
+                >
+                  <Icon name="lightning" size={16} color={fuelColor} />
+                  {quantityMode === 'pump' ? (
+                    <span style={{ fontSize: '13px', color: calculatedLiters != null ? 'var(--text-sec)' : 'var(--text-ter)' }}>
+                      {calculatedLiters != null
+                        ? (fuelType === 'elettrico'
+                            ? `${calculatedLiters.toFixed(2).replace('.', ',')} kWh · calcolato`
+                            : `${formatLiters(calculatedLiters)} · calcolato`)
+                        : (fuelType === 'elettrico' ? '— kWh · calcolato' : '— · calcolato')}
                     </span>
-                    <Num size="14px" weight={700} color={fuelColor}>
-                      €{pricePerLiter.replace('.', ',')}
-                    </Num>
-                  </div>
-                )}
+                  ) : (
+                    <>
+                      <span style={{ fontSize: '13px', color: 'var(--text-sec)' }}>
+                        Prezzo per {fuelType === 'elettrico' ? 'kWh' : 'litro'}:
+                      </span>
+                      <Num size="14px" weight={700} color={derivedPrice != null ? fuelColor : 'var(--text-ter)'}>
+                        {derivedPrice != null ? `€${derivedPrice.toFixed(3).replace('.', ',')}` : '—'}
+                      </Num>
+                    </>
+                  )}
+                </div>
 
                 {/* Odometer */}
                 <div>
@@ -435,6 +508,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                     value={odometer}
                     onChange={e => setOdometer(e.target.value)}
                     inputMode="numeric"
+                    aria-label="Contachilometri (km)"
                   />
                   {lastOdometer !== null && (
                     <div style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-ter)' }}>
@@ -643,7 +717,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
+function Label({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{
       fontSize: '12px',
@@ -652,8 +726,71 @@ function Label({ children }: { children: React.ReactNode }) {
       letterSpacing: '0.06em',
       color: 'var(--text-ter)',
       marginBottom: '8px',
+      ...style,
     }}>
       {children}
+    </div>
+  );
+}
+
+function QuantityModeToggle({
+  mode,
+  priceLabel,
+  quantityLabel,
+  onPump,
+  onLiters,
+}: {
+  mode: 'pump' | 'liters';
+  priceLabel: string;
+  quantityLabel: string;
+  onPump: () => void;
+  onLiters: () => void;
+}) {
+  const options = [
+    { id: 'pump' as const, label: priceLabel, onClick: onPump },
+    { id: 'liters' as const, label: quantityLabel, onClick: onLiters },
+  ];
+
+  return (
+    <div
+      role="group"
+      aria-label="Unità di inserimento"
+      style={{
+        display: 'flex',
+        gap: '2px',
+        background: 'var(--surface-lo)',
+        borderRadius: 'var(--radius-md)',
+        padding: '4px',
+        flexShrink: 0,
+      }}
+    >
+      {options.map(({ id, label, onClick }) => {
+        const active = mode === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              if (!active) onClick();
+            }}
+            style={{
+              minWidth: '36px',
+              padding: '4px 7px',
+              borderRadius: '10px',
+              fontSize: '12px',
+              fontWeight: 700,
+              background: active ? 'var(--accent)' : 'transparent',
+              color: active ? '#fff' : 'var(--text-ter)',
+              border: 'none',
+              cursor: 'pointer',
+              lineHeight: 1.2,
+            }}
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }

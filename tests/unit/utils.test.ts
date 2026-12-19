@@ -6,6 +6,9 @@ import {
   getDaysUntil,
   groupByMonth,
   groupByWeek,
+  parsePositiveDecimal,
+  litersFromTotalAndPrice,
+  priceFromTotalAndLiters,
 } from '../../lib/utils';
 
 describe('formatEuro', () => {
@@ -120,5 +123,37 @@ describe('groupByWeek', () => {
 
   it('returns empty object for empty array', () => {
     expect(groupByWeek([])).toEqual({});
+  });
+});
+
+describe('parsePositiveDecimal', () => {
+  it('parses a dot decimal', () => {
+    expect(parsePositiveDecimal('1.789')).toBe(1.789);
+  });
+
+  it('returns null for empty, zero, and negative', () => {
+    expect(parsePositiveDecimal('')).toBeNull();
+    expect(parsePositiveDecimal('0')).toBeNull();
+    expect(parsePositiveDecimal('-1')).toBeNull();
+  });
+});
+
+describe('litersFromTotalAndPrice', () => {
+  it('rounds 50 / 1.789 to 27.95', () => {
+    expect(litersFromTotalAndPrice(50, 1.789)).toBe(27.95);
+  });
+
+  it('returns null when price is zero', () => {
+    expect(litersFromTotalAndPrice(50, 0)).toBeNull();
+  });
+});
+
+describe('priceFromTotalAndLiters', () => {
+  it('divides total by liters', () => {
+    expect(priceFromTotalAndLiters(50, 27.95)).toBeCloseTo(1.7889, 4);
+  });
+
+  it('returns null when liters is zero', () => {
+    expect(priceFromTotalAndLiters(50, 0)).toBeNull();
   });
 });

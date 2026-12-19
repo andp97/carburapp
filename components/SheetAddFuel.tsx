@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Icon, ICON_PATHS } from './Icon';
 import { IconTile } from './IconTile';
-import { Num } from './Num';
 import { FuelType, Vehicle, FUEL_COLORS, FUEL_LABELS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
+import { formatLiters, litersFromTotalAndPrice, parsePositiveDecimal } from '@/lib/utils';
 
 type IconName = keyof typeof ICON_PATHS;
 
@@ -44,6 +44,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
 
   const [fuelType, setFuelType] = useState<FuelType>('benzina');
   const [liters, setLiters] = useState('');
+  const [pricePerUnit, setPricePerUnit] = useState('');
+  const [quantityMode, setQuantityMode] = useState<'pump' | 'liters'>('pump');
   const [total, setTotal] = useState('');
   const [odometer, setOdometer] = useState('');
   const [station, setStation] = useState('');
@@ -54,20 +56,24 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   const [lastOdometer, setLastOdometer] = useState<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
-  const pricePerLiter = liters && total && parseFloat(liters) > 0
-    ? (parseFloat(total) / parseFloat(liters)).toFixed(3)
+  const totalNum = parsePositiveDecimal(total);
+  const priceNum = parsePositiveDecimal(pricePerUnit);
+  const calculatedLiters = totalNum != null && priceNum != null
+    ? litersFromTotalAndPrice(totalNum, priceNum)
     : null;
+  const priceLabel = fuelType === 'elettrico' ? 'Prezzo al kWh' : 'Prezzo al litro';
 
   const handleSubmit = async () => {
     if (!vehicle) return;
     setError(null);
 
     if (expenseType === 'carburante') {
-      if (!liters || !total || !odometer) {
+      const odometerNum = parseInt(odometer, 10);
+      if (totalNum == null || priceNum == null || calculatedLiters == null || !Number.isInteger(odometerNum) || odometerNum <= 0) {
         setError('Compila tutti i campi obbligatori');
         return;
       }
-      if (lastOdometer !== null && parseInt(odometer) < lastOdometer) {
+      if (lastOdometer !== null && odometerNum < lastOdometer) {
         setError(`Il chilometraggio non può essere inferiore all'ultimo inserito (${lastOdometer.toLocaleString('it-IT')} km)`);
         return;
       }
@@ -96,9 +102,9 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
           vehicleId: vehicle.id,
           expenseType,
           fuelType,
-          liters: parseFloat(liters),
-          total: parseFloat(total),
-          odometer: parseInt(odometer),
+          liters: calculatedLiters,
+          total: totalNum,
+          odometer: parseInt(odometer, 10),
           station: station || undefined,
           notes: notes || undefined,
           isFull,
@@ -144,6 +150,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     if (open) {
       setStep(initialExpenseType ? 2 : 1);
       setExpenseType(initialExpenseType ?? 'carburante');
+      setQuantityMode('pump');
+      setPricePerUnit('');
     }
   }, [open, initialExpenseType]);
 
@@ -153,6 +161,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     setMaintDate(new Date().toISOString().slice(0, 10));
     setDescription('');
     setLiters('');
+    setPricePerUnit('');
+    setQuantityMode('pump');
     setTotal('');
     setOdometer('');
     setStation('');
@@ -380,7 +390,9 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                   </div>
                 </div>
 
-                {/* Amount + Liters */}
+                {quantityMode === 'pump' && (
+                <>
+                {/* Amount + price per unit (pump mode) */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
                     <Label>Totale (€)</Label>
@@ -391,23 +403,24 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                       onChange={e => setTotal(e.target.value)}
                       inputMode="decimal"
                       step="0.01"
+                      aria-label="Totale (€)"
                     />
                   </div>
                   <div>
-                    <Label>{fuelType === 'elettrico' ? 'kWh' : 'Litri'}</Label>
+                    <Label>{priceLabel}</Label>
                     <Input
                       type="number"
-                      placeholder="0,00"
-                      value={liters}
-                      onChange={e => setLiters(e.target.value)}
+                      placeholder="0,000"
+                      value={pricePerUnit}
+                      onChange={e => setPricePerUnit(e.target.value)}
                       inputMode="decimal"
-                      step="0.01"
+                      step="0.001"
+                      aria-label={priceLabel}
                     />
                   </div>
                 </div>
 
-                {/* Price per liter derived */}
-                {pricePerLiter && (
+                {calculatedLiters != null && (
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -418,12 +431,13 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                   }}>
                     <Icon name="lightning" size={16} color={fuelColor} />
                     <span style={{ fontSize: '13px', color: 'var(--text-sec)' }}>
-                      Prezzo per {fuelType === 'elettrico' ? 'kWh' : 'litro'}:
+                      {fuelType === 'elettrico'
+                        ? `${calculatedLiters.toFixed(2).replace('.', ',')} kWh · calcolato`
+                        : `${formatLiters(calculatedLiters)} · calcolato`}
                     </span>
-                    <Num size="14px" weight={700} color={fuelColor}>
-                      €{pricePerLiter.replace('.', ',')}
-                    </Num>
                   </div>
+                )}
+                </>
                 )}
 
                 {/* Odometer */}
@@ -435,6 +449,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                     value={odometer}
                     onChange={e => setOdometer(e.target.value)}
                     inputMode="numeric"
+                    aria-label="Contachilometri (km)"
                   />
                   {lastOdometer !== null && (
                     <div style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-ter)' }}>

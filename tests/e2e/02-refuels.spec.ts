@@ -71,4 +71,73 @@ test.describe('Refuel logging', () => {
 
     await expect(page.getByTestId('sheet-add-fuel')).toHaveAttribute('data-open', 'false', { timeout: 5000 });
   });
+
+  test('fuel form opens in pump mode with total and price per litre', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await expect(sheet.getByLabel('Totale (€)')).toBeVisible();
+    await expect(sheet.getByLabel('Prezzo al litro')).toBeVisible();
+    await expect(sheet.getByLabel('Litri')).toHaveCount(0);
+  });
+
+  test('pump mode shows calculated litres for 50 euro at 1.789', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Prezzo al litro').fill('1.789');
+    await expect(sheet.getByText('27,95 L · calcolato')).toBeVisible();
+    await expect(sheet.locator('input[aria-label="Litri"]')).toHaveCount(0);
+  });
+
+  test('pump mode blocks save when price is missing', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Contachilometri (km)').fill('999001');
+    await sheet.getByText('Salva rifornimento').click();
+    await expect(page.getByText('Compila tutti i campi obbligatori')).toBeVisible();
+  });
+
+  test('pump mode blocks save when price is zero', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Prezzo al litro').fill('0');
+    await sheet.getByLabel('Contachilometri (km)').fill('999002');
+    await sheet.getByText('Salva rifornimento').click();
+    await expect(page.getByText('Compila tutti i campi obbligatori')).toBeVisible();
+  });
+
+  test('pump mode blocks save when price is negative', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Prezzo al litro').fill('-1');
+    await sheet.getByLabel('Contachilometri (km)').fill('999003');
+    await sheet.getByText('Salva rifornimento').click();
+    await expect(page.getByText('Compila tutti i campi obbligatori')).toBeVisible();
+  });
+
+  test('pump mode saves calculated litres', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Prezzo al litro').fill('1.789');
+    await sheet.getByLabel('Contachilometri (km)').fill(String(910000 + (Date.now() % 10000)));
+    await sheet.getByText('Salva rifornimento').click();
+    await expect(sheet).toHaveAttribute('data-open', 'false', { timeout: 5000 });
+
+    await page.getByRole('button', { name: 'Storico' }).click();
+    await expect(page.getByText('27,95 L').first()).toBeVisible({ timeout: 5000 });
+  });
+
+  test('electric pump mode uses kWh labels', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByRole('button', { name: 'Elettrico' }).click();
+    await expect(sheet.getByLabel('Prezzo al kWh')).toBeVisible();
+    await sheet.getByLabel('Totale (€)').fill('20');
+    await sheet.getByLabel('Prezzo al kWh').fill('0.500');
+    await expect(sheet.getByText('40,00 kWh · calcolato')).toBeVisible();
+  });
 });

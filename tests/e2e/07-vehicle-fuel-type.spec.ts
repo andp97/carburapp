@@ -83,7 +83,7 @@ test.describe('Vehicle fuel type', () => {
     await expect(gpl).toHaveCSS('background-color', 'rgb(234, 88, 12)');
 
     await page.getByRole('button', { name: '← Indietro' }).click();
-    await page.getByRole('button', { name: 'Chiudi' }).click();
+    await page.getByTestId('settings-sheet').getByRole('button', { name: 'Chiudi' }).click();
     await page.getByRole('button', { name: 'Cambia tema' }).click();
     await expect(html).toHaveAttribute('data-theme', 'giorno');
 

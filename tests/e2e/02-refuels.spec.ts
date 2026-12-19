@@ -30,6 +30,16 @@ async function openFuelForm(page: Page) {
   await expect(page.getByText('Tipo carburante')).toBeVisible({ timeout: 5000 });
 }
 
+async function nextOdometer(page: Page): Promise<string> {
+  const vehiclesRes = await page.request.get('/api/vehicles');
+  const vehicles: { id: string; plate: string }[] = await vehiclesRes.json();
+  const vehicle = vehicles.find((v) => v.plate === 'TS001TS') ?? vehicles[0];
+  const expensesRes = await page.request.get(`/api/expenses?vehicleId=${vehicle.id}`);
+  const expenses: { odometer: number | null }[] = await expensesRes.json();
+  const last = expenses.reduce((max, expense) => Math.max(max, expense.odometer ?? 0), 0);
+  return String(last + 1);
+}
+
 test.describe('Refuel logging', () => {
   test('add refuel button opens expense-type picker', async ({ page }) => {
     await page.goto('/');
@@ -44,9 +54,10 @@ test.describe('Refuel logging', () => {
 
   test('selecting Carburante shows fuel form', async ({ page }) => {
     await openFuelForm(page);
-    await expect(page.getByText('Tipo carburante')).toBeVisible();
-    await expect(page.getByText('Benzina')).toBeVisible();
-    await expect(page.getByText('Diesel')).toBeVisible();
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await expect(sheet.getByText('Tipo carburante')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Benzina' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Diesel' })).toBeVisible();
   });
 
   test('refuel form validates required fields', async ({ page }) => {
@@ -123,7 +134,7 @@ test.describe('Refuel logging', () => {
     const sheet = page.getByTestId('sheet-add-fuel');
     await sheet.getByLabel('Totale (€)').fill('50');
     await sheet.getByLabel('Prezzo al litro').fill('1.789');
-    await sheet.getByLabel('Contachilometri (km)').fill(String(910000 + (Date.now() % 10000)));
+    await sheet.getByLabel('Contachilometri (km)').fill(await nextOdometer(page));
     await sheet.getByText('Salva rifornimento').click();
     await expect(sheet).toHaveAttribute('data-open', 'false', { timeout: 5000 });
 

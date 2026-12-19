@@ -6,7 +6,7 @@ import { IconTile } from './IconTile';
 import { Num } from './Num';
 import { FuelTypePicker } from './FuelTypePicker';
 import { defaultFuelTypeForVehicle } from '@/lib/fuel';
-import { FuelType, Vehicle, FUEL_COLORS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
+import { FuelType, Vehicle, FUEL_INK, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
 import { formatLiters, litersFromTotalAndPrice, parsePositiveDecimal, priceFromTotalAndLiters } from '@/lib/utils';
 
 type IconName = keyof typeof ICON_PATHS;
@@ -219,7 +219,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
       .catch(() => { /* silent failure — hint simply won't show */ });
   }, [open, vehicle]);
 
-  const fuelColor = FUEL_COLORS[fuelType];
+  const fuelColor = FUEL_INK[fuelType];
 
   const headerTitle = step === 1 ? 'Aggiungi spesa' : EXPENSE_TYPE_LABELS[expenseType];
 

@@ -57,6 +57,44 @@ test.describe('Vehicle fuel type', () => {
     await expect(page.getByTestId('fuel-type-diesel')).toBeVisible();
   });
 
+  test('fuel chips use Italian pump colors and keep diesel readable in both themes', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    const html = page.locator('html');
+    if (await html.getAttribute('data-theme') !== 'notte') {
+      await page.getByRole('button', { name: 'Cambia tema' }).click();
+    }
+    await expect(html).toHaveAttribute('data-theme', 'notte');
+
+    await page.getByRole('button', { name: 'Impostazioni' }).click();
+    await page.getByText('Aggiungi veicolo').click();
+    await expect(page.getByText('Nuovo veicolo')).toBeVisible({ timeout: 5000 });
+
+    const benzina = page.getByTestId('fuel-type-benzina');
+    const diesel = page.getByTestId('fuel-type-diesel');
+    const gpl = page.getByTestId('fuel-type-gpl');
+
+    await expect(benzina).toHaveCSS('background-color', 'rgb(21, 128, 61)');
+    await diesel.click();
+    await expect(diesel).toHaveCSS('background-color', 'rgb(42, 47, 56)');
+    await expect(diesel).toHaveCSS('border-top-color', 'rgb(209, 213, 219)');
+    await gpl.click();
+    await expect(gpl).toHaveCSS('background-color', 'rgb(234, 88, 12)');
+
+    await page.getByRole('button', { name: '← Indietro' }).click();
+    await page.getByRole('button', { name: 'Chiudi' }).click();
+    await page.getByRole('button', { name: 'Cambia tema' }).click();
+    await expect(html).toHaveAttribute('data-theme', 'giorno');
+
+    await page.getByRole('button', { name: 'Impostazioni' }).click();
+    await page.getByText('Aggiungi veicolo').click();
+    await expect(page.getByText('Nuovo veicolo')).toBeVisible({ timeout: 5000 });
+    await page.getByTestId('fuel-type-diesel').click();
+    await expect(page.getByTestId('fuel-type-diesel')).toHaveCSS('background-color', 'rgb(42, 47, 56)');
+    await expect(page.getByTestId('fuel-type-diesel')).toHaveCSS('color', 'rgb(249, 250, 251)');
+  });
+
   test('adding a vehicle stores the selected fuel type and shows it in settings', async ({ page }) => {
     const plate = `FT${Math.random().toString(36).slice(2, 5).toUpperCase()}DS`;
     const name = `Golf TDI ${plate}`;

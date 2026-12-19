@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page, Locator } from '@playwright/test';
 
 // Force mobile viewport so the bottom tab bar is visible (desktop hides it in
 // favour of the sidebar). These tests are about sheet/form behaviour, not nav.
@@ -28,6 +28,15 @@ async function openFuelForm(page: Page) {
 
   // Step 2: fuel form should now be visible (header shows the expense type label).
   await expect(page.getByText('Tipo carburante')).toBeVisible({ timeout: 5000 });
+}
+
+async function offsetInSheet(page: Page, locator: Locator): Promise<number> {
+  const sheet = page.getByTestId('sheet-add-fuel');
+  const sheetBox = await sheet.boundingBox();
+  const box = await locator.boundingBox();
+  if (!sheetBox || !box) throw new Error('Missing bounding box');
+  const scrollTop = await sheet.evaluate((el) => el.scrollTop);
+  return box.y - sheetBox.y + scrollTop;
 }
 
 async function nextOdometer(page: Page): Promise<string> {
@@ -100,6 +109,20 @@ test.describe('Refuel logging', () => {
     await expect(sheet.locator('input[aria-label="Litri"]')).toHaveCount(0);
   });
 
+  test('pump mode keeps the form still when calculated litres appear', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    const odometerBefore = await offsetInSheet(page, sheet.getByLabel('Contachilometri (km)'));
+    const switchBefore = await offsetInSheet(page, sheet.getByRole('button', { name: '€/l', exact: true }));
+
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Prezzo al litro').fill('1.789');
+    await expect(sheet.getByText('27,95 L · calcolato')).toBeVisible();
+
+    expect(await offsetInSheet(page, sheet.getByLabel('Contachilometri (km)'))).toBe(odometerBefore);
+    expect(await offsetInSheet(page, sheet.getByRole('button', { name: '€/l', exact: true }))).toBe(switchBefore);
+  });
+
   test('pump mode blocks save when price is missing', async ({ page }) => {
     await openFuelForm(page);
     const sheet = page.getByTestId('sheet-add-fuel');
@@ -147,9 +170,28 @@ test.describe('Refuel logging', () => {
     const sheet = page.getByTestId('sheet-add-fuel');
     await sheet.getByRole('button', { name: 'Elettrico' }).click();
     await expect(sheet.getByLabel('Prezzo al kWh')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '€/kWh', exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'kWh', exact: true })).toBeVisible();
     await sheet.getByLabel('Totale (€)').fill('20');
     await sheet.getByLabel('Prezzo al kWh').fill('0.500');
     await expect(sheet.getByText('40,00 kWh · calcolato')).toBeVisible();
+  });
+
+  test('litres mode keeps the form still when derived price appears', async ({ page }) => {
+    await openFuelForm(page);
+    const sheet = page.getByTestId('sheet-add-fuel');
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
+    await expect(sheet.getByLabel('Litri')).toBeVisible();
+
+    const odometerBefore = await offsetInSheet(page, sheet.getByLabel('Contachilometri (km)'));
+    const switchBefore = await offsetInSheet(page, sheet.getByRole('button', { name: 'l', exact: true }));
+
+    await sheet.getByLabel('Totale (€)').fill('50');
+    await sheet.getByLabel('Litri').fill('27.95');
+    await expect(sheet.getByText('€1,789')).toBeVisible();
+
+    expect(await offsetInSheet(page, sheet.getByLabel('Contachilometri (km)'))).toBe(odometerBefore);
+    expect(await offsetInSheet(page, sheet.getByRole('button', { name: 'l', exact: true }))).toBe(switchBefore);
   });
 
   test('Usa i litri switches to litres mode and carries calculated litres', async ({ page }) => {
@@ -157,7 +199,7 @@ test.describe('Refuel logging', () => {
     const sheet = page.getByTestId('sheet-add-fuel');
     await sheet.getByLabel('Totale (€)').fill('50');
     await sheet.getByLabel('Prezzo al litro').fill('1.789');
-    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
     await expect(sheet.getByLabel('Litri')).toHaveValue('27.95');
     await expect(sheet.getByLabel('Totale (€)')).toHaveValue('50');
     await expect(sheet.getByText('Prezzo per litro:')).toBeVisible();
@@ -166,10 +208,10 @@ test.describe('Refuel logging', () => {
   test('Usa il prezzo returns to pump mode and carries derived price', async ({ page }) => {
     await openFuelForm(page);
     const sheet = page.getByTestId('sheet-add-fuel');
-    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
     await sheet.getByLabel('Totale (€)').fill('50');
     await sheet.getByLabel('Litri').fill('27.95');
-    await sheet.getByRole('button', { name: 'Usa il prezzo' }).click();
+    await sheet.getByRole('button', { name: '€/l', exact: true }).click();
     await expect(sheet.getByLabel('Prezzo al litro')).toBeVisible();
     await expect(sheet.getByText('27,95 L · calcolato')).toBeVisible();
   });
@@ -177,7 +219,7 @@ test.describe('Refuel logging', () => {
   test('reopening the fuel form returns to pump mode', async ({ page }) => {
     await openFuelForm(page);
     const sheet = page.getByTestId('sheet-add-fuel');
-    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
     await expect(sheet.getByLabel('Litri')).toBeVisible();
     await sheet.getByRole('button', { name: 'Chiudi' }).click();
     await openFuelForm(page);
@@ -188,7 +230,7 @@ test.describe('Refuel logging', () => {
   test('litres mode still saves a fill', async ({ page }) => {
     await openFuelForm(page);
     const sheet = page.getByTestId('sheet-add-fuel');
-    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
     await sheet.getByLabel('Totale (€)').fill('40');
     await sheet.getByLabel('Litri').fill('20');
     await sheet.getByLabel('Contachilometri (km)').fill(await nextOdometer(page));
@@ -199,14 +241,14 @@ test.describe('Refuel logging', () => {
   test('Usa il prezzo clears a stale price when litres are empty', async ({ page }) => {
     await openFuelForm(page);
     const sheet = page.getByTestId('sheet-add-fuel');
-    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
     await sheet.getByLabel('Totale (€)').fill('40');
     await sheet.getByLabel('Litri').fill('20');
-    await sheet.getByRole('button', { name: 'Usa il prezzo' }).click();
+    await sheet.getByRole('button', { name: '€/l', exact: true }).click();
     await expect(sheet.getByLabel('Prezzo al litro')).toHaveValue('2.000');
-    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
     await sheet.getByLabel('Litri').fill('');
-    await sheet.getByRole('button', { name: 'Usa il prezzo' }).click();
+    await sheet.getByRole('button', { name: '€/l', exact: true }).click();
     await expect(sheet.getByLabel('Prezzo al litro')).toHaveValue('');
     await expect(sheet.getByText('20,00 L · calcolato')).toHaveCount(0);
   });
@@ -214,7 +256,7 @@ test.describe('Refuel logging', () => {
   test('Indietro then Carburante returns to pump mode', async ({ page }) => {
     await openFuelForm(page);
     const sheet = page.getByTestId('sheet-add-fuel');
-    await sheet.getByRole('button', { name: 'Usa i litri' }).click();
+    await sheet.getByRole('button', { name: 'l', exact: true }).click();
     await expect(sheet.getByLabel('Litri')).toBeVisible();
     await sheet.getByRole('button', { name: 'Indietro' }).click();
     await sheet.getByRole('button', { name: /Carburante/ }).click();

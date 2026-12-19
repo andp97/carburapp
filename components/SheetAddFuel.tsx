@@ -68,6 +68,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     ? priceFromTotalAndLiters(totalNum, litersNum)
     : null;
   const quantityLabel = fuelType === 'elettrico' ? 'kWh' : 'Litri';
+  const priceUnitLabel = fuelType === 'elettrico' ? '€/kWh' : '€/l';
+  const quantityUnitLabel = fuelType === 'elettrico' ? 'kWh' : 'l';
 
   const switchToLiters = () => {
     if (calculatedLiters != null) setLiters(calculatedLiters.toFixed(2));
@@ -412,12 +414,25 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                   </div>
                 </div>
 
-                {quantityMode === 'pump' ? (
-                <>
-                {/* Amount + price per unit (pump mode) */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <Label>Totale (€)</Label>
+                <div>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginBottom: '8px',
+                    minHeight: '32px',
+                  }}>
+                    <Label style={{ marginBottom: 0, flex: 1 }}>Totale (€)</Label>
+                    <Label style={{ marginBottom: 0, whiteSpace: 'nowrap' }}>{quantityMode === 'pump' ? priceLabel : quantityLabel}</Label>
+                    <QuantityModeToggle
+                      mode={quantityMode}
+                      priceLabel={priceUnitLabel}
+                      quantityLabel={quantityUnitLabel}
+                      onPump={switchToPump}
+                      onLiters={switchToLiters}
+                    />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <Input
                       type="number"
                       placeholder="0,00"
@@ -427,122 +442,62 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                       step="0.01"
                       aria-label="Totale (€)"
                     />
-                  </div>
-                  <div>
-                    <Label>{priceLabel}</Label>
-                    <Input
-                      type="number"
-                      placeholder="0,000"
-                      value={pricePerUnit}
-                      onChange={e => setPricePerUnit(e.target.value)}
-                      inputMode="decimal"
-                      step="0.001"
-                      aria-label={priceLabel}
-                    />
+                    {quantityMode === 'pump' ? (
+                      <Input
+                        type="number"
+                        placeholder="0,000"
+                        value={pricePerUnit}
+                        onChange={e => setPricePerUnit(e.target.value)}
+                        inputMode="decimal"
+                        step="0.001"
+                        aria-label={priceLabel}
+                      />
+                    ) : (
+                      <Input
+                        type="number"
+                        placeholder="0,00"
+                        value={liters}
+                        onChange={e => setLiters(e.target.value)}
+                        inputMode="decimal"
+                        step="0.01"
+                        aria-label={quantityLabel}
+                      />
+                    )}
                   </div>
                 </div>
 
-                {calculatedLiters != null && (
-                  <div style={{
+                <div
+                  data-testid="fuel-result"
+                  style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
                     background: 'var(--surface-hi)',
                     borderRadius: 'var(--radius-md)',
                     padding: '12px 14px',
-                  }}>
-                    <Icon name="lightning" size={16} color={fuelColor} />
-                    <span style={{ fontSize: '13px', color: 'var(--text-sec)' }}>
-                      {fuelType === 'elettrico'
-                        ? `${calculatedLiters.toFixed(2).replace('.', ',')} kWh · calcolato`
-                        : `${formatLiters(calculatedLiters)} · calcolato`}
-                    </span>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={switchToLiters}
-                  style={{
-                    alignSelf: 'flex-start',
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    color: 'var(--accent)',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
+                    minHeight: '42px',
                   }}
                 >
-                  Usa i litri
-                </button>
-                </>
-                ) : (
-                <>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <Label>Totale (€)</Label>
-                    <Input
-                      type="number"
-                      placeholder="0,00"
-                      value={total}
-                      onChange={e => setTotal(e.target.value)}
-                      inputMode="decimal"
-                      step="0.01"
-                      aria-label="Totale (€)"
-                    />
-                  </div>
-                  <div>
-                    <Label>{quantityLabel}</Label>
-                    <Input
-                      type="number"
-                      placeholder="0,00"
-                      value={liters}
-                      onChange={e => setLiters(e.target.value)}
-                      inputMode="decimal"
-                      step="0.01"
-                      aria-label={quantityLabel}
-                    />
-                  </div>
+                  <Icon name="lightning" size={16} color={fuelColor} />
+                  {quantityMode === 'pump' ? (
+                    <span style={{ fontSize: '13px', color: calculatedLiters != null ? 'var(--text-sec)' : 'var(--text-ter)' }}>
+                      {calculatedLiters != null
+                        ? (fuelType === 'elettrico'
+                            ? `${calculatedLiters.toFixed(2).replace('.', ',')} kWh · calcolato`
+                            : `${formatLiters(calculatedLiters)} · calcolato`)
+                        : (fuelType === 'elettrico' ? '— kWh · calcolato' : '— · calcolato')}
+                    </span>
+                  ) : (
+                    <>
+                      <span style={{ fontSize: '13px', color: 'var(--text-sec)' }}>
+                        Prezzo per {fuelType === 'elettrico' ? 'kWh' : 'litro'}:
+                      </span>
+                      <Num size="14px" weight={700} color={derivedPrice != null ? fuelColor : 'var(--text-ter)'}>
+                        {derivedPrice != null ? `€${derivedPrice.toFixed(3).replace('.', ',')}` : '—'}
+                      </Num>
+                    </>
+                  )}
                 </div>
-
-                {derivedPrice != null && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    background: 'var(--surface-hi)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '12px 14px',
-                  }}>
-                    <Icon name="lightning" size={16} color={fuelColor} />
-                    <span style={{ fontSize: '13px', color: 'var(--text-sec)' }}>
-                      Prezzo per {fuelType === 'elettrico' ? 'kWh' : 'litro'}:
-                    </span>
-                    <Num size="14px" weight={700} color={fuelColor}>
-                      €{derivedPrice.toFixed(3).replace('.', ',')}
-                    </Num>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={switchToPump}
-                  style={{
-                    alignSelf: 'flex-start',
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    color: 'var(--accent)',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Usa il prezzo
-                </button>
-                </>
-                )}
 
                 {/* Odometer */}
                 <div>
@@ -762,7 +717,7 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
+function Label({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{
       fontSize: '12px',
@@ -771,8 +726,71 @@ function Label({ children }: { children: React.ReactNode }) {
       letterSpacing: '0.06em',
       color: 'var(--text-ter)',
       marginBottom: '8px',
+      ...style,
     }}>
       {children}
+    </div>
+  );
+}
+
+function QuantityModeToggle({
+  mode,
+  priceLabel,
+  quantityLabel,
+  onPump,
+  onLiters,
+}: {
+  mode: 'pump' | 'liters';
+  priceLabel: string;
+  quantityLabel: string;
+  onPump: () => void;
+  onLiters: () => void;
+}) {
+  const options = [
+    { id: 'pump' as const, label: priceLabel, onClick: onPump },
+    { id: 'liters' as const, label: quantityLabel, onClick: onLiters },
+  ];
+
+  return (
+    <div
+      role="group"
+      aria-label="Unità di inserimento"
+      style={{
+        display: 'flex',
+        gap: '2px',
+        background: 'var(--surface-lo)',
+        borderRadius: 'var(--radius-md)',
+        padding: '4px',
+        flexShrink: 0,
+      }}
+    >
+      {options.map(({ id, label, onClick }) => {
+        const active = mode === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              if (!active) onClick();
+            }}
+            style={{
+              minWidth: '36px',
+              padding: '4px 7px',
+              borderRadius: '10px',
+              fontSize: '12px',
+              fontWeight: 700,
+              background: active ? 'var(--accent)' : 'transparent',
+              color: active ? '#fff' : 'var(--text-ter)',
+              border: 'none',
+              cursor: 'pointer',
+              lineHeight: 1.2,
+            }}
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }

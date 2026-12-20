@@ -4,7 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Icon, ICON_PATHS } from './Icon';
 import { IconTile } from './IconTile';
 import { Num } from './Num';
-import { FuelType, Vehicle, FUEL_COLORS, FUEL_LABELS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
+import { FuelTypePicker } from './FuelTypePicker';
+import { defaultFuelTypeFromExpenses, type FuelExpenseLike } from '@/lib/fuel';
+import { DEFAULT_FUEL_TYPE, FuelType, Vehicle, FUEL_INK, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
 import { formatLiters, litersFromTotalAndPrice, parsePositiveDecimal, priceFromTotalAndLiters } from '@/lib/utils';
 
 type IconName = keyof typeof ICON_PATHS;
@@ -16,8 +18,6 @@ interface SheetAddFuelProps {
   onSuccess?: () => void;
   initialExpenseType?: ExpenseType;
 }
-
-const FUEL_TYPES: FuelType[] = ['benzina', 'diesel', 'gpl', 'metano', 'elettrico'];
 
 const EXPENSE_OPTIONS: { type: ExpenseType; subtitle: string }[] = [
   { type: 'carburante', subtitle: 'Benzina, diesel, GPL...' },
@@ -43,7 +43,8 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
   const [maintDate, setMaintDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState('');
 
-  const [fuelType, setFuelType] = useState<FuelType>('benzina');
+  const [fuelType, setFuelType] = useState<FuelType>(DEFAULT_FUEL_TYPE);
+  const fuelTypeTouched = useRef(false);
   const [liters, setLiters] = useState('');
   const [pricePerUnit, setPricePerUnit] = useState('');
   const [quantityMode, setQuantityMode] = useState<'pump' | 'liters'>('pump');
@@ -171,16 +172,20 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     if (open) {
       setStep(initialExpenseType ? 2 : 1);
       setExpenseType(initialExpenseType ?? 'carburante');
+      fuelTypeTouched.current = false;
+      setFuelType(DEFAULT_FUEL_TYPE);
       setQuantityMode('pump');
       setPricePerUnit('');
     }
-  }, [open, initialExpenseType]);
+  }, [open, initialExpenseType, vehicle]);
 
   const handleClose = () => {
     setStep(1);
     setExpenseType('carburante');
     setMaintDate(new Date().toISOString().slice(0, 10));
     setDescription('');
+    fuelTypeTouched.current = false;
+    setFuelType(DEFAULT_FUEL_TYPE);
     setLiters('');
     setPricePerUnit('');
     setQuantityMode('pump');
@@ -204,20 +209,26 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
     return () => { document.body.style.overflow = ''; };
   }, [open]);
 
-  // Fetch last odometer reading when sheet opens
+  // Fetch last odometer and last refuel fuel type when the sheet opens
   useEffect(() => {
     if (!open || !vehicle) return;
+    let cancelled = false;
     fetch(`/api/expenses?vehicleId=${vehicle.id}`)
       .then(res => res.ok ? res.json() : Promise.reject())
-      .then((data: { odometer: number }[]) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setLastOdometer(data[0].odometer);
+      .then((data: Array<FuelExpenseLike & { odometer?: number | null }>) => {
+        if (cancelled || !Array.isArray(data)) return;
+        if (data.length > 0) {
+          setLastOdometer(data[0].odometer ?? null);
+        }
+        if (!fuelTypeTouched.current) {
+          setFuelType(defaultFuelTypeFromExpenses(data));
         }
       })
       .catch(() => { /* silent failure — hint simply won't show */ });
+    return () => { cancelled = true; };
   }, [open, vehicle]);
 
-  const fuelColor = FUEL_COLORS[fuelType];
+  const fuelColor = FUEL_INK[fuelType];
 
   const headerTitle = step === 1 ? 'Aggiungi spesa' : EXPENSE_TYPE_LABELS[expenseType];
 
@@ -375,43 +386,13 @@ export function SheetAddFuel({ open, onClose, vehicle, onSuccess, initialExpense
                 {/* Fuel type segmented control */}
                 <div>
                   <Label>Tipo carburante</Label>
-                  <div style={{
-                    display: 'flex',
-                    gap: '6px',
-                    background: 'var(--surface-lo)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '4px',
-                    marginTop: '8px',
-                    overflowX: 'auto',
-                  }}>
-                    {FUEL_TYPES.map(ft => {
-                      const active = ft === fuelType;
-                      const color = FUEL_COLORS[ft];
-                      return (
-                        <button
-                          key={ft}
-                          onClick={() => setFuelType(ft)}
-                          style={{
-                            flex: '1 0 auto',
-                            minWidth: ft === 'elettrico' ? '72px' : '56px',
-                            padding: '8px 6px',
-                            borderRadius: '10px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            background: active ? color : 'transparent',
-                            color: active ? '#fff' : 'var(--text-ter)',
-                            border: 'none',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s cubic-bezier(.2,.8,.25,1)',
-                            textAlign: 'center',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {FUEL_LABELS[ft]}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <FuelTypePicker
+                    value={fuelType}
+                    onChange={(next) => {
+                      fuelTypeTouched.current = true;
+                      setFuelType(next);
+                    }}
+                  />
                 </div>
 
                 <div>

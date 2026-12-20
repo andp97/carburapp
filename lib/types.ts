@@ -3,6 +3,8 @@ export interface SessionUser {
   email: string;
 }
 
+export type FuelType = 'benzina' | 'diesel' | 'gpl' | 'metano' | 'elettrico';
+
 export interface Vehicle {
   id: string;
   name: string;
@@ -30,7 +32,7 @@ export interface Expense {
   vehicleId: string;
   date: string;
   expenseType: ExpenseType;
-  fuelType?: 'benzina' | 'diesel' | 'gpl' | 'metano' | 'elettrico' | null;
+  fuelType?: FuelType | null;
   liters?: number | null;
   total: number;
   odometer?: number | null;
@@ -66,9 +68,11 @@ export interface DashboardData {
   upcomingDeadlines: Deadline[];
 }
 
-export type FuelType = 'benzina' | 'diesel' | 'gpl' | 'metano' | 'elettrico';
 export type DeadlineKind = 'assicurazione' | 'bollo' | 'revisione' | 'tagliando' | 'altro';
 export type ThemeMode = 'notte' | 'giorno';
+
+export const FUEL_TYPES: FuelType[] = ['benzina', 'diesel', 'gpl', 'metano', 'elettrico'];
+export const DEFAULT_FUEL_TYPE: FuelType = 'benzina';
 
 export interface ThemeColors {
   bg: string;
@@ -125,12 +129,44 @@ export const LIGHT_THEME: ThemeColors = {
 
 export const ACCENT = '#FF7A3D';
 
+/**
+ * Fill colors modeled on Italian pump nozzles and labels.
+ * Colors are not legally standardized; these follow the most cited convention.
+ * Diesel is near-black, so markers also use FUEL_BORDERS for contrast on the dark theme.
+ */
 export const FUEL_COLORS: Record<FuelType, string> = {
-  benzina: '#6FA8FF',
-  diesel: '#F4B740',
-  gpl: '#4ADE80',
-  metano: '#A78BFA',
-  elettrico: '#34D399',
+  benzina: '#15803D',
+  diesel: '#2A2F38',
+  gpl: '#EA580C',
+  metano: '#1D4ED8',
+  elettrico: '#0E7490',
+};
+
+/** Label color on a filled fuel chip. Orange GPL needs dark text for contrast. */
+export const FUEL_ON_COLORS: Record<FuelType, string> = {
+  benzina: '#FFFFFF',
+  diesel: '#F9FAFB',
+  gpl: '#1C1008',
+  metano: '#FFFFFF',
+  elettrico: '#FFFFFF',
+};
+
+/** Visible edge for dark fills, especially diesel on the notte theme. */
+export const FUEL_BORDERS: Record<FuelType, string> = {
+  benzina: 'transparent',
+  diesel: '#D1D5DB',
+  gpl: 'transparent',
+  metano: 'transparent',
+  elettrico: 'transparent',
+};
+
+/** Theme-aware ink for fuel labels, icons, and prices. Defined in globals.css. */
+export const FUEL_INK: Record<FuelType, string> = {
+  benzina: 'var(--fuel-benzina-ink)',
+  diesel: 'var(--fuel-diesel-ink)',
+  gpl: 'var(--fuel-gpl-ink)',
+  metano: 'var(--fuel-metano-ink)',
+  elettrico: 'var(--fuel-elettrico-ink)',
 };
 
 export const FUEL_LABELS: Record<FuelType, string> = {

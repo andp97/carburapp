@@ -21,6 +21,12 @@
   --info: #6FA8FF;
   --accent: #FF7A3D;
   --accent-glow: rgba(255, 122, 61, 0.35);
+  /* Fuel ink — lighter tints so labels stay readable on the dark theme */
+  --fuel-benzina-ink: #4ADE80;
+  --fuel-diesel-ink: #E5E7EB;
+  --fuel-gpl-ink: #FDBA74;
+  --fuel-metano-ink: #93C5FD;
+  --fuel-elettrico-ink: #5EEAD4;
   /* Font vars — --font-manrope and --font-mono are injected by Next.js font module */
   --font-ui: var(--font-manrope, 'Manrope', system-ui, sans-serif);
   /* Radii */
@@ -49,6 +55,12 @@
   --warn: #D97706;
   --danger: #DC2626;
   --info: #2563EB;
+  /* Fuel ink — darker shades so labels stay readable on the light theme */
+  --fuel-benzina-ink: #166534;
+  --fuel-diesel-ink: #111827;
+  --fuel-gpl-ink: #9A3412;
+  --fuel-metano-ink: #1E40AF;
+  --fuel-elettrico-ink: #115E59;
 }
 
 *,

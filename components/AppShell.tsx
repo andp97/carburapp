@@ -43,16 +43,18 @@ export function AppShell() {
       if (res.ok) {
         const data: Vehicle[] = await res.json();
         setVehicles(data);
-        if (data.length > 0 && !selectedVehicle) {
-          setSelectedVehicle(data[0]);
-        }
+        setSelectedVehicle((prev) => {
+          if (data.length === 0) return null;
+          if (!prev) return data[0];
+          return data.find((v) => v.id === prev.id) ?? data[0];
+        });
       }
     } catch {
       // DB might not be available — show onboarding anyway but with no vehicles
     } finally {
       setLoading(false);
     }
-  }, [selectedVehicle]);
+  }, []);
 
   useEffect(() => { fetchVehicles(); }, [fetchVehicles]);
 
@@ -91,6 +93,11 @@ export function AppShell() {
   const handleVehicleAdded = (vehicle: Vehicle) => {
     setVehicles(prev => [...prev, vehicle]);
     setSelectedVehicle(vehicle);
+  };
+
+  const handleVehicleUpdated = (vehicle: Vehicle) => {
+    setVehicles(prev => prev.map(v => v.id === vehicle.id ? vehicle : v));
+    setSelectedVehicle(prev => prev?.id === vehicle.id ? vehicle : prev);
   };
 
   const handleVehicleDeleted = (id: string) => {
@@ -273,6 +280,7 @@ export function AppShell() {
         selectedVehicle={selectedVehicle}
         onSelectVehicle={(v) => { setSelectedVehicle(v); setSettingsOpen(false); }}
         onVehicleAdded={handleVehicleAdded}
+        onVehicleUpdated={handleVehicleUpdated}
         onVehicleDeleted={handleVehicleDeleted}
       />
       {notifDrawerOpen && (

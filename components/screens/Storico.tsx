@@ -5,7 +5,7 @@ import { Card } from '../Card';
 import { Pill } from '../Pill';
 import { Icon } from '../Icon';
 import { Num } from '../Num';
-import { Vehicle, Expense, FuelType, FUEL_COLORS, FUEL_LABELS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
+import { Vehicle, Expense, FuelType, FUEL_BORDERS, FUEL_COLORS, FUEL_INK, FUEL_LABELS, ExpenseType, EXPENSE_TYPE_LABELS } from '@/lib/types';
 import { formatEuro, formatLiters, getWeekLabel, getMonthKeyLabel, groupByMonth, groupByWeek } from '@/lib/utils';
 
 interface StoricoProps {
@@ -246,11 +246,16 @@ function ExpenseRow({ refuel }: { refuel: Expense }) {
   const isFuel = refuel.expenseType === 'carburante';
   const isMaint = refuel.expenseType === 'manutenzione';
 
-  const rowColor = isFuel
-    ? (FUEL_COLORS[refuel.fuelType as keyof typeof FUEL_COLORS] || 'var(--info)')
+  const fuelKey = refuel.fuelType as FuelType;
+  const rowFill = isFuel
+    ? (FUEL_COLORS[fuelKey] || 'var(--info)')
     : isMaint
       ? 'var(--warn)'
       : 'var(--text-sec)';
+  const rowInk = isFuel
+    ? (FUEL_INK[fuelKey] || 'var(--info)')
+    : rowFill;
+  const rowBorder = isFuel ? (FUEL_BORDERS[fuelKey] || 'transparent') : 'transparent';
 
   const typeLabel = isFuel
     ? (FUEL_LABELS[refuel.fuelType as keyof typeof FUEL_LABELS] || refuel.fuelType || 'Carburante')
@@ -287,7 +292,8 @@ function ExpenseRow({ refuel }: { refuel: Expense }) {
           width: 3,
           alignSelf: 'stretch',
           borderRadius: '2px',
-          background: rowColor,
+          background: rowFill,
+          boxShadow: rowBorder !== 'transparent' ? `0 0 0 1px ${rowBorder}` : undefined,
           flexShrink: 0,
           minHeight: '44px',
         }} />
@@ -301,7 +307,7 @@ function ExpenseRow({ refuel }: { refuel: Expense }) {
             {refuel.isFull && isFuel && <Pill tone="info">Pieno</Pill>}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-ter)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span style={{ color: rowColor, fontWeight: 600 }}>{typeLabel}</span>
+            <span style={{ color: rowInk, fontWeight: 600 }}>{typeLabel}</span>
             {isFuel && refuel.liters != null && (
               <>
                 <span>·</span>
